@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>블로그 주제 에이전트</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #ffffff;
+    --bg2: #f7f7f5;
+    --bg3: #f0efeb;
+    --text: #1a1a1a;
+    --text2: #6b6b6b;
+    --text3: #999;
+    --border: rgba(0,0,0,0.1);
+    --border2: rgba(0,0,0,0.18);
+    --accent: #1a1a1a;
+    --radius: 10px;
+    --radius-sm: 7px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1e;
+      --bg2: #2c2c2e;
+      --bg3: #3a3a3c;
+      --text: #f5f5f5;
+      --text2: #aaa;
+      --text3: #666;
+      --border: rgba(255,255,255,0.1);
+      --border2: rgba(255,255,255,0.2);
+      --accent: #f5f5f5;
+    }
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Pretendard', 'Noto Sans KR', sans-serif;
+    background: var(--bg3);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 2rem 1rem;
+  }
+
+  .app {
+    width: 100%;
+    max-width: 720px;
+    background: var(--bg);
+    border-radius: 16px;
+    border: 0.5px solid var(--border);
+    overflow: hidden;
+  }
+
+  .app-header {
+    padding: 1.5rem 1.75rem 1.25rem;
+    border-bottom: 0.5px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .app-header h1 { font-size: 17px; font-weight: 600; }
+  .app-header p { font-size: 12px; color: var(--text2); margin-top: 2px; }
+  .app-header .dot { width: 8px; height: 8px; border-radius: 50%; background: #30d158; }
+
+  .tabs {
+    display: flex;
+    border-bottom: 0.5px solid var(--border);
+    padding: 0 1.75rem;
+    background: var(--bg);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .tab-btn {
+    padding: 12px 16px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    color: var(--text2);
+    font-family: inherit;
+    transition: color 0.15s;
+  }
+  .tab-btn.active { color: var(--text); border-bottom-color: var(--accent); }
+  .tab-btn:hover:not(.active) { color: var(--text); }
+
+  .panel { display: none; padding: 1.5rem 1.75rem; }
+  .panel.active { display: block; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .chip {
+    padding: 5px 13px; border-radius: 100px; font-size: 12px;
+    border: 0.5px solid var(--border); background: none;
+    cursor: pointer; color: var(--text2); font-family: inherit;
+    transition: all 0.15s;
+  }
+  .chip.active { background: var(--bg2); color: var(--text); border-color: var(--border2); font-weight: 500; }
+  .chip:hover:not(.active) { border-color: var(--border2); color: var(--text); }
+
+  .row { display: flex; gap: 8px; margin-bottom: 1.25rem; }
+  input[type="text"] {
+    flex: 1; padding: 9px 14px; border: 0.5px solid var(--border);
+    border-radius: var(--radius-sm); font-size: 14px; font-family: inherit;
+    background: var(--bg2); color: var(--text); outline: none;
+    transition: border-color 0.15s;
+  }
+  input[type="text"]:focus { border-color: var(--border2); background: var(--bg); }
+  input[type="text"]::placeholder { color: var(--text3); }
+
+  button {
+    padding: 9px 16px; border-radius: var(--radius-sm); font-size: 13px;
+    font-weight: 500; cursor: pointer; border: 0.5px solid var(--border);
+    background: var(--bg2); color: var(--text); font-family: inherit;
+    transition: all 0.15s; white-space: nowrap;
+  }
+  button:hover { background: var(--bg3); border-color: var(--border2); }
+  button:active { transform: scale(0.98); }
+  .btn-primary { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+  .btn-primary:hover { opacity: 0.85; background: var(--accent); }
+
+  .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
+  .t-card {
+    background: var(--bg2); border: 0.5px solid var(--border);
+    border-radius: var(--radius); padding: 13px 15px;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .t-card:hover { border-color: var(--border2); background: var(--bg3); }
+  .t-card .badge { font-size: 10px; color: var(--text2); margin-bottom: 7px; display: block; font-weight: 500; letter-spacing: 0.04em; }
+  .t-card .ttl { font-size: 14px; font-weight: 600; line-height: 1.4; margin-bottom: 5px; }
+  .t-card .sub { font-size: 12px; color: var(--text2); line-height: 1.5; }
+  .t-card .go { font-size: 11px; color: var(--text3); margin-top: 9px; }
+
+  .result { background: var(--bg2); border-radius: var(--radius); padding: 1.25rem; margin-top: 1rem; }
+  .result h3 { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 10px; letter-spacing: 0.02em; }
+  .result h3 span { font-size: 11px; font-weight: 400; color: var(--text2); margin-left: 4px; }
+
+  .row-item { padding: 9px 0; border-bottom: 0.5px solid var(--border); font-size: 14px; line-height: 1.5; display: flex; gap: 10px; }
+  .row-item:last-child { border-bottom: none; }
+  .row-item .num { font-size: 11px; color: var(--text3); min-width: 14px; padding-top: 2px; }
+  .row-item.clickable { cursor: pointer; }
+  .row-item.clickable:hover .ri-title { color: var(--text2); }
+
+  .metric-row { display: flex; gap: 8px; margin-bottom: 1.25rem; }
+  .metric { flex: 1; text-align: center; padding: 12px; background: var(--bg); border-radius: var(--radius-sm); border: 0.5px solid var(--border); }
+  .metric .ml { font-size: 11px; color: var(--text2); margin-bottom: 5px; }
+  .metric .mv { font-size: 17px; font-weight: 600; }
+
+  .inner-box { padding: 12px 14px; background: var(--bg); border-radius: var(--radius-sm); margin-top: 10px; border: 0.5px solid var(--border); }
+  .inner-box .lbl { font-size: 11px; color: var(--text2); margin-bottom: 5px; font-weight: 500; }
+  .inner-box .cnt { font-size: 14px; line-height: 1.7; }
+
+  .tag-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .kw-tag { font-size: 12px; padding: 4px 11px; background: var(--bg); border: 0.5px solid var(--border); border-radius: 100px; color: var(--text2); }
+
+  .loading { display: flex; align-items: center; gap: 8px; color: var(--text2); font-size: 13px; padding: 2rem 0; }
+  .dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; animation: blink 1.2s infinite; }
+  .dot:nth-child(2) { animation-delay: .3s; }
+  .dot:nth-child(3) { animation-delay: .6s; }
+  @keyframes blink { 0%,100%{opacity:.2} 50%{opacity:1} }
+
+  .hint { font-size: 12px; color: var(--text2); margin-top: 10px; }
+  .err { padding: 12px 14px; background: #fff0f0; border-radius: var(--radius-sm); font-size: 13px; color: #c0392b; margin-top: 1rem; border: 0.5px solid #fcc; }
+  @media (prefers-color-scheme: dark) {
+    .err { background: #3a1a1a; color: #ff6b6b; border-color: #5a2a2a; }
+  }
+
+  .empty { padding: 3rem 0; text-align: center; color: var(--text3); font-size: 14px; }
+
+  .key-banner {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 1.75rem; background: var(--bg2);
+    border-bottom: 0.5px solid var(--border);
+    font-size: 13px;
+  }
+  .key-banner span { color: var(--text2); flex: 1; }
+  .key-banner input {
+    flex: 2; padding: 6px 10px; border: 0.5px solid var(--border);
+    border-radius: var(--radius-sm); font-size: 13px; font-family: inherit;
+    background: var(--bg); color: var(--text); outline: none;
+  }
+  .key-banner input:focus { border-color: var(--border2); }
+  .key-banner button { padding: 6px 12px; font-size: 12px; }
+  .key-banner .saved { color: #30d158; font-size: 12px; font-weight: 500; }
+
+  @media (max-width: 520px) {
+    body { padding: 0; }
+    .app { border-radius: 0; border-left: none; border-right: none; min-height: 100vh; }
+    .panel { padding: 1.25rem 1rem; }
+    .app-header { padding: 1.25rem 1rem; }
+    .tabs { padding: 0 1rem; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="app-header">
+    <div>
+      <h1>블로그 주제 에이전트</h1>
+      <p>트렌드 탐색 · SEO 분석 · 콘텐츠 아이디어 자동 생성</p>
+    </div>
+    <div class="dot" title="AI 연결됨"></div>
+  </div>
+
+  <div class="key-banner">
+    <span>Anthropic API 키</span>
+    <input type="password" id="api-key-input" placeholder="sk-ant-..." />
+    <button onclick="saveKey()">저장</button>
+    <span class="saved" id="key-saved" style="display:none">저장됨</span>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('trend')">트렌드 주제</button>
+    <button class="tab-btn" onclick="switchTab('seo')">SEO 장기 주제</button>
+    <button class="tab-btn" onclick="switchTab('idea')">콘텐츠 아이디어</button>
+  </div>
+
+  <!-- Tab 1 -->
+  <div id="panel-trend" class="panel active">
+    <div class="chips" id="period-chips">
+      <button class="chip active" onclick="setPeriod('오늘',this)">오늘</button>
+      <button class="chip" onclick="setPeriod('이번주',this)">이번주</button>
+      <button class="chip" onclick="setPeriod('이번달',this)">이번달</button>
+    </div>
+    <div class="chips" id="cat-chips">
+      <button class="chip active" onclick="setCat('전체',this)">전체</button>
+      <button class="chip" onclick="setCat('기술/AI',this)">기술/AI</button>
+      <button class="chip" onclick="setCat('사회/경제',this)">사회/경제</button>
+      <button class="chip" onclick="setCat('라이프스타일',this)">라이프스타일</button>
+      <button class="chip" onclick="setCat('문화/엔터',this)">문화/엔터</button>
+    </div>
+    <button class="btn-primary" onclick="fetchTrends()">트렌드 주제 탐색 →</button>
+    <div id="trend-out" style="margin-top:1rem"></div>
+  </div>
+
+  <!-- Tab 2 -->
+  <div id="panel-seo" class="panel">
+    <div class="row">
+      <input type="text" id="seo-kw" placeholder="키워드 입력 (예: 홈카페, 재테크, 미라클모닝)" />
+      <button class="btn-primary" onclick="fetchSEO()">분석 →</button>
+    </div>
+    <div id="seo-out"></div>
+  </div>
+
+  <!-- Tab 3 -->
+  <div id="panel-idea" class="panel">
+    <div class="row">
+      <input type="text" id="idea-topic" placeholder="블로그 주제 입력 (예: AI 글쓰기 도구 비교)" />
+      <button class="btn-primary" onclick="fetchIdeas()">생성 →</button>
+    </div>
+    <div id="idea-out"></div>
+  </div>
+</div>
+
+<script>
+let period = '오늘', cat = '전체';
+
+function saveKey() {
+  const val = document.getElementById('api-key-input').value.trim();
+  if (!val) return;
+  localStorage.setItem('anthropic_key', val);
+  document.getElementById('key-saved').style.display = 'inline';
+  setTimeout(() => document.getElementById('key-saved').style.display = 'none', 2000);
+}
+
+function getKey() {
+  return localStorage.getItem('anthropic_key') || '';
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  const saved = getKey();
+  if (saved) {
+    document.getElementById('api-key-input').value = saved;
+    document.getElementById('key-saved').style.display = 'inline';
+    setTimeout(() => document.getElementById('key-saved').style.display = 'none', 1500);
+  }
+});
+
+function switchTab(name) {
+  document.querySelectorAll('.tab-btn').forEach((b,i) => b.classList.toggle('active', ['trend','seo','idea'][i] === name));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+}
+function setPeriod(v,el) { period=v; document.querySelectorAll('#period-chips .chip').forEach(c=>c.classList.remove('active')); el.classList.add('active'); }
+function setCat(v,el) { cat=v; document.querySelectorAll('#cat-chips .chip').forEach(c=>c.classList.remove('active')); el.classList.add('active'); }
+function showLoading(el) { el.innerHTML='<div class="loading"><div class="dot"></div><div class="dot"></div><div class="dot"></div><span>AI가 분석 중...</span></div>'; }
+
+async function callClaude(prompt, useSearch) {
+  const body = { model:'claude-sonnet-4-20250514', max_tokens:1500, messages:[{role:'user',content:prompt}] };
+  if (useSearch) body.tools = [{ type:'web_search_20250305', name:'web_search' }];
+  const key = getKey();
+  if (!key) throw new Error('API 키를 먼저 입력하고 저장해주세요');
+  const headers = { 'Content-Type':'application/json', 'anthropic-version':'2023-06-01', 'anthropic-dangerous-direct-browser-access':'true', 'x-api-key': key };
+  const res = await fetch('https://api.anthropic.com/v1/messages', { method:'POST', headers, body:JSON.stringify(body) });
+  const data = await res.json();
+  if (data.error) throw new Error(data.error.message);
+  return data.content.filter(b => b.type === 'text').map(b => b.text).join('');
+}
+
+async function fetchTrends() {
+  const out = document.getElementById('trend-out');
+  showLoading(out);
+  try {
+    const text = await callClaude(
+      `${period} 기준 한국에서 블로그 포스팅하기 좋은 트렌드 주제 6개. 분야: "${cat}". JSON 배열만 반환, 코드블록 없이:\n[{"tag":"분야","title":"주제명","desc":"두 줄 이내 설명"}]`,
+      true
+    );
+    const topics = JSON.parse(text.replace(/```json|```/g,'').trim());
+    out.innerHTML = '<div class="card-grid">'+topics.map(t=>`
+      <div class="t-card" onclick="useTopicForIdeas('${t.title.replace(/'/g,"\\'").replace(/"/g,'&quot;')}')">
+        <span class="badge">${t.tag}</span>
+        <div class="ttl">${t.title}</div>
+        <div class="sub">${t.desc}</div>
+        <div class="go">콘텐츠 아이디어 →</div>
+      </div>`).join('')+'</div><p class="hint">카드 클릭 시 콘텐츠 아이디어 탭으로 이동해요</p>';
+  } catch(e) {
+    out.innerHTML = `<div class="err">오류: ${e.message}. API 키를 확인해주세요.</div>`;
+  }
+}
+
+async function fetchSEO() {
+  const kw = document.getElementById('seo-kw').value.trim();
+  if (!kw) return;
+  const out = document.getElementById('seo-out');
+  showLoading(out);
+  try {
+    const text = await callClaude(
+      `"${kw}" SEO 분석. JSON만 반환, 코드블록 없이:\n{"difficulty":"낮음|중간|높음","potential":"낮음|중간|높음","subtopics":[{"title":"세부주제","intent":"검색의도","monthly":"예상월검색량"}],"longTail":["키워드1","키워드2","키워드3","키워드4"],"tip":"SEO 전략 팁 한두 문장"}`,
+      false
+    );
+    const d = JSON.parse(text.replace(/```json|```/g,'').trim());
+    out.innerHTML = `
+      <div class="result">
+        <div class="metric-row">
+          <div class="metric"><div class="ml">경쟁 난이도</div><div class="mv">${d.difficulty}</div></div>
+          <div class="metric"><div class="ml">성장 잠재력</div><div class="mv">${d.potential}</div></div>
+        </div>
+        <h3>추천 세부 주제 <span>— 클릭하면 아이디어 생성</span></h3>
+        ${d.subtopics.map(s=>`<div class="row-item clickable" onclick="useTopicForIdeas('${s.title.replace(/'/g,"\\'").replace(/"/g,'&quot;')}')"><div><div class="ri-title" style="font-size:14px;font-weight:500">${s.title}</div><div style="font-size:12px;color:var(--text2);margin-top:2px">${s.intent} · 월 ${s.monthly}</div></div></div>`).join('')}
+        <div style="margin-top:1rem"><div style="font-size:11px;color:var(--text2);margin-bottom:7px;font-weight:500">롱테일 키워드</div>
+          <div class="tag-row">${d.longTail.map(k=>`<span class="kw-tag">${k}</span>`).join('')}</div>
+        </div>
+        <div class="inner-box" style="margin-top:12px"><div class="lbl">SEO 전략 팁</div><div class="cnt">${d.tip}</div></div>
+      </div>`;
+  } catch(e) {
+    out.innerHTML = `<div class="err">오류: ${e.message}</div>`;
+  }
+}
+
+async function fetchIdeas() {
+  const topic = document.getElementById('idea-topic').value.trim();
+  if (!topic) return;
+  const out = document.getElementById('idea-out');
+  showLoading(out);
+  try {
+    const text = await callClaude(
+      `블로그 주제 "${topic}" 콘텐츠 아이디어. JSON만 반환, 코드블록 없이:\n{"titles":["제목1","제목2","제목3","제목4","제목5"],"outline":["섹션1","섹션2","섹션3","섹션4","섹션5"],"hook":"독자를 끌어당기는 서론 2-3문장","cta":"마무리 CTA 문장"}`,
+      false
+    );
+    const d = JSON.parse(text.replace(/```json|```/g,'').trim());
+    out.innerHTML = `
+      <div class="result">
+        <h3>추천 제목 5가지</h3>
+        ${d.titles.map((t,i)=>`<div class="row-item"><span class="num">${i+1}</span><span>${t}</span></div>`).join('')}
+        <h3 style="margin-top:1.25rem">목차 구성</h3>
+        ${d.outline.map((s,i)=>`<div class="row-item"><span class="num">${i+1}</span><span>${s}</span></div>`).join('')}
+        <div class="inner-box"><div class="lbl">서론 훅</div><div class="cnt">${d.hook}</div></div>
+        <div class="inner-box"><div class="lbl">마무리 CTA</div><div class="cnt">${d.cta}</div></div>
+      </div>`;
+  } catch(e) {
+    out.innerHTML = `<div class="err">오류: ${e.message}</div>`;
+  }
+}
+
+function useTopicForIdeas(title) {
+  document.getElementById('idea-topic').value = title;
+  switchTab('idea');
+  fetchIdeas();
+}
+
+document.getElementById('seo-kw').addEventListener('keydown', e => e.key === 'Enter' && fetchSEO());
+document.getElementById('idea-topic').addEventListener('keydown', e => e.key === 'Enter' && fetchIdeas());
+</script>
+</body>
+</html>
